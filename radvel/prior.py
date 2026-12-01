@@ -282,7 +282,7 @@ class SecondaryEclipsePrior(Prior):
         self.ts = ts
         self.ts_err = ts_err
 
-    def __call__(self, params: model.Parameters, vector: model.Vector) -> float:
+    def __call__(self, params: model.Parameters, vector: model.Vector, finite: bool = False) -> float:
         def _getpar(key):
             return synth_params[vector.indices['{}{}'.format(key, self.planet_num)]][0]
 
@@ -299,7 +299,10 @@ class SecondaryEclipsePrior(Prior):
         pts = utils.t_to_phase_vector(vector, self.ts, self.planet_num)
         epts = self.ts_err / per
 
-        penalty = -0.5 * ((ts_phase - pts) / epts)**2 - 0.5*np.log((epts**2)*2.*np.pi)
+        dphase = ((ts_phase - pts + 0.5) % 1.0) - 0.5
+        penalty = -0.5 * (dphase / epts)**2 - 0.5*np.log((epts**2)*2.*np.pi)
+        if finite and not np.isfinite(penalty):
+            return -1e100
 
         return penalty
 
