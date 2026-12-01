@@ -631,13 +631,19 @@ def convergence_calculate(
     assert nsteps > 1, msg
 
     # Equation 21: W(z) in Ford 2006
-    variances = np.var(pars,axis=1, dtype=np.float64)
-    meanofvariances = np.mean(variances,axis=1)
+    variances = np.var(pars, axis=1, ddof=1, dtype=np.float64)
+    meanofvariances = np.mean(variances, axis=1)
     withinChainVariances = np.mean(variances, axis=1)
 
     # Equation 23: B(z) in Ford 2006
-    means = np.mean(pars,axis=1)
-    betweenChainVariances = np.var(means,axis=1, dtype=np.float64) * nsteps
+    means = np.mean(pars, axis=1)
+    if nchains != 1:
+        varianceofmeans = np.var(means, axis=1, ddof=1, dtype=np.float64)
+        betweenChainVariances = varianceofmeans * nsteps
+    else:
+        betweenChainVariances = np.zeros(int(npars), dtype=np.float64)
+
+    # Equation 24: varhat+(z) in Ford 2006
     varEstimate = (
         (1.0 - 1.0/nsteps) * withinChainVariances
         + 1.0 / nsteps * betweenChainVariances
@@ -646,15 +652,10 @@ def convergence_calculate(
     # Tz calculation will yield only NaNs if nchains = 1.
     # Avoid calculation and warning by skipping explicitly
     if nchains != 1:
-        varianceofmeans = np.var(means,axis=1, dtype=np.float64) / (nchains-1)
-        bz = varianceofmeans * nsteps
-        # Equation 24: varhat+(z) in Ford 2006
-        varz = (nsteps-1.0)/bz + varianceofmeans
         # Equation 26: T(z) in Ford 2006
-        vbz = varEstimate / bz
-        tz = nchains*nsteps*vbz[vbz < 1]
-        if tz.size == 0:
-            tz = [-1]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            vbz = varEstimate / betweenChainVariances
+        tz = nchains * nsteps * np.minimum(vbz, 1.0)
     else:
         tz = [-1]
         minTz = -np.inf
