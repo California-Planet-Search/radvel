@@ -191,14 +191,24 @@ def model_comp(
         if have_gpamp:
             gpparamlist = post.likelihood.hnames
             ipost = copy.deepcopy(post)
-            allfixed = False
+            allfixed = True
             for gpparam in gpparamlist:
                 if len(gpparam) >= 6 and gpparam.startswith('gp_amp'):
                     ipost.vector.vector[ipost.vector.indices[gpparam]][0] = 0.
+                    if gpparam in ipost.params:
+                        ipost.params[gpparam].value = 0.
                 if ipost.vector.vector[ipost.vector.indices[gpparam]][1]:
                     allfixed = False
-                    ipost.vector.vector[ipost.vector.indices[gpparam]][0] = False
+                    ipost.vector.vector[ipost.vector.indices[gpparam]][1] = False
+                    if gpparam in ipost.params:
+                        ipost.params[gpparam].vary = False
             if not allfixed:
+                ipost.priors = [
+                    p for p in ipost.priors
+                    if getattr(p, 'param', None) not in gpparamlist
+                ]
+                ipost.list_vary_params()
+                ipost.likelihood.list_vary_params()
                 mc_list = model_comp(ipost, newparams, mc_list=mc_list)
             post.list_vary_params()
             post.likelihood.list_vary_params()
