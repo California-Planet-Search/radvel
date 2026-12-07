@@ -115,8 +115,21 @@ class Basis(object):
             Parameters object expressed in the new basis
 
         """
-        synth_params = self.to_synth(params_in)
+        synth_params = self.to_synth(params_in, noVary=False)
         arbbasis_params = self.from_synth(synth_params, newbasis, keep=False)
+        if isinstance(arbbasis_params, radvel.model.Parameters):
+            keep_planet_keys = {
+                '{}{}'.format(p, num_planet)
+                for num_planet in range(1, 1 + self.num_planets)
+                for p in newbasis.split()
+            }
+            source_planet_keys = {
+                '{}{}'.format(p, num_planet)
+                for num_planet in range(1, 1 + self.num_planets)
+                for p in self.params
+            }
+            for stale_key in source_planet_keys - keep_planet_keys:
+                arbbasis_params.pop(stale_key, None)
         return arbbasis_params
 
     def v_to_any_basis(self, params_in: radvel.model.Vector | radvel.model.Parameters, newbasis: str) -> radvel.model.Vector:
@@ -609,9 +622,6 @@ class Basis(object):
                     _delpar('w')
                     _delpar('k')
 
-                # basis_name = newbasis
-                self.params = newbasis.split()
-
             if newbasis == 'per tc secosw sesinw k':
                 per = _getpar('per')
                 e = _getpar('e')
@@ -632,9 +642,6 @@ class Basis(object):
                     _delpar('tp')
                     _delpar('e')
                     _delpar('w')
-
-                self.name = newbasis
-                self.params = newbasis.split()
 
             if newbasis == 'logper tc secosw sesinw k':
                 per = _getpar('per')
@@ -658,9 +665,6 @@ class Basis(object):
                     _delpar('tp')
                     _delpar('e')
                     _delpar('w')
-
-                self.name = newbasis
-                self.params = newbasis.split()
 
             if newbasis == 'logper tc secosw sesinw logk':
                 per = _getpar('per')
@@ -686,9 +690,6 @@ class Basis(object):
                     _delpar('w')
                     _delpar('k')
 
-                self.name = newbasis
-                self.params = newbasis.split()
-
             if newbasis == 'per tc ecosw esinw k':
                 per = _getpar('per')
                 e = _getpar('e')
@@ -710,9 +711,6 @@ class Basis(object):
                     _delpar('e')
                     _delpar('w')
 
-                self.name = newbasis
-                self.params = newbasis.split()
-
             if newbasis == 'logper tp e w logk':
                 per = _getpar('per')
                 e = _getpar('e')
@@ -727,14 +725,10 @@ class Basis(object):
 
                 _setpar('logper', np.log(per))
                 _setpar('logk', np.log(k))
-                _setpar('tc', timeperi_to_timetrans(tp, per, e, w))
 
                 if not kwargs.get('keep', True):
                     _delpar('per')
                     _delpar('k')
-
-                self.name = newbasis
-                self.params = newbasis.split()
 
         with warnings.catch_warnings():
             warnings.filterwarnings(

@@ -332,13 +332,14 @@ class QuasiPerKernel(Kernel):
         # If any GP parameter is 0, this is likely a "no GP" model comparison
         # In this case, return a zero covariance matrix
         if amp == 0 or per == 0 or explength == 0 or perlength == 0:
-            n = len(self.dist_se)
-            K = np.zeros((n, n))
-            if isinstance(errors, (int, float)) and errors == 0:
-                return K
-            else:
-                K[np.diag_indices_from(K)] += errors**2
-                return K
+            K = np.zeros(self.dist_se.shape)
+            self.covmatrix = K
+            if not (isinstance(errors, (int, float)) and errors == 0):
+                try:
+                    self.covmatrix += (errors**2) * np.identity(K.shape[0])
+                except ValueError:  # errors can't be added along diagonal to a non-square array
+                    pass
+            return self.covmatrix
 
         # Compute covariance matrix step by step
         exp_term1 = -self.dist_se/(explength**2)

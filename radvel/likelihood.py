@@ -265,7 +265,7 @@ class CompositeLikelihood(Likelihood):
         self.extra_params = like0.extra_params
         self.suffixes = like0.suffix
         self.uparams = like0.uparams
-        self.hnames = []
+        self.hnames = list(like0.hnames) if hasattr(like0, 'hnames') else []
 
         for i in range(1, self.nlike):
             like = like_list[i]
@@ -277,7 +277,9 @@ class CompositeLikelihood(Likelihood):
             self.extra_params = np.append(self.extra_params, like.extra_params)
             self.suffixes = np.append(self.suffixes, like.suffix)
             if hasattr(like, 'hnames'):
-                self.hnames.extend(like.hnames)
+                for hname in like.hnames:
+                    if hname not in self.hnames:
+                        self.hnames.append(hname)
             try:
                 self.uparams = self.uparams.update(like.uparams)
             except AttributeError:
@@ -538,7 +540,7 @@ class GPLikelihood(RVLikelihood):
 
             return like
 
-        except (np.linalg.linalg.LinAlgError, ValueError):
+        except (np.linalg.LinAlgError, ValueError):
             warnings.warn("Non-positive definite kernel detected.", RuntimeWarning)
             return -np.inf
 
@@ -606,21 +608,20 @@ class CeleriteLikelihood(GPLikelihood):
 
     def __init__(self, model: RVModel, t: np.ndarray, vel: np.ndarray, errvel: np.ndarray, hnames: list[str], suffix: str = '', **kwargs) -> None:
 
+        # The kernel retains the times it receives during initialization.
+        times = np.asarray(t)
+        order = np.argsort(times)
         super(CeleriteLikelihood, self).__init__(
-            model, t, vel, errvel, hnames,
-            suffix=suffix, kernel_name='Celerite'
+            model, times[order], np.asarray(vel)[order], np.asarray(errvel)[order],
+            hnames, suffix=suffix, kernel_name='Celerite'
         )
-
-        # Sort inputs in time order. Required for celerite calculations.
-        order = np.argsort(self.x)
-        self.x = self.x[order]
-        self.y = self.y[order]
-        self.yerr = self.yerr[order]
-        self.N = len(self.x)
 
     def logprob(self) -> float:
 
         self.update_kernel_params()
+        # Posteriors saved by older versions can have unsorted kernel times.
+        if self.kernel.x is not self.x:
+            self.kernel.compute_distances(self.x, self.x)
 
         try:
             solver = self.kernel.compute_covmatrix(self.errorbars())
