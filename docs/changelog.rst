@@ -1,14 +1,19 @@
 Changelog
 =========
 
-Unreleased
-----------
+1.6.8 (2026-12-07)
+------------------
 
 - Keep the input parameter basis unchanged when converting orbital parameters. (#464)
 - Preserve planet labels supplied by dict and JSON setups in model output. (#465)
 - Retain the optimizer's returned point and update linear offsets when fitting a posterior. (#466)
 - Honor ``radvel ic --fixjitter`` by keeping jitter at the nominal fit value during model comparisons. (#467)
 - Sort celerite observations before initializing the kernel so it uses the same time order as the RVs. (#468)
+- Wrap the phase difference in ``SecondaryEclipsePrior``, which put a spurious log-probability wall near phase wraparound, and accept a ``finite`` argument. (#469)
+- Catch ``np.linalg.LinAlgError`` in ``GPLikelihood.logprob``. On NumPy 2.4 and later a singular GP covariance raised ``AttributeError`` instead of returning ``-inf``. (#470)
+- Set ``vary`` correctly in ``to_any_basis``: 42 of the 81 basis pairs gave parameters that ``RVModel`` rejected. Parameters it creates now vary, so fix any you want held after converting. ``logper tp e w logk`` keeps ``tp``. (#472)
+- Build a real no-GP model in ``radvel ic -t gp``, without the GP parameters or their priors. If every GP parameter is already fixed, the comparison has one row. (#473)
+- Compute ``Tz`` in the MCMC convergence check as in Ford (2006); well-mixed ensembles no longer report ``Tz = -1``. ``maxGR`` changes slightly too, so ``radvel mcmc`` may stop sooner or later than before. (#474)
 
 1.6.7 (2026-10-18)
 ------------------
