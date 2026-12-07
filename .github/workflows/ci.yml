@@ -168,7 +168,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14, windows-latest]
+        # macos-14 was retired in Dec 2026 ("macos-14-arm64 ... is not
+        # supported"); the job never started, so 1.6.8 never reached PyPI.
+        os: [ubuntu-24.04, macos-15, windows-latest]
 
     steps:
     - uses: actions/checkout@v4
@@ -195,7 +197,7 @@ jobs:
         CIBW_TEST_SKIP: "*"
         CIBW_DEPENDENCY_VERSIONS: latest
         # macos-13 (Intel) runners almost never get picked up on free-tier
-        # OSS, so build both arm64 and x86_64 wheels from the macos-14 ARM
+        # OSS, so build both arm64 and x86_64 wheels from the macos-15 ARM
         # runner via cibuildwheel's cross-compile path.
         CIBW_ARCHS_MACOS: arm64 x86_64
 
