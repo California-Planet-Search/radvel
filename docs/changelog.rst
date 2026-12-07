@@ -4,6 +4,7 @@ Changelog
 1.6.8 (2026-12-07)
 ------------------
 
+- ``timeperi_to_timetrans(..., secondary=True)`` no longer adds a full period to a scalar secondary-eclipse time on the first cycle after periastron, and no longer errors on mixed array inputs. (#460)
 - Keep the input parameter basis unchanged when converting orbital parameters. (#464)
 - Preserve planet labels supplied by dict and JSON setups in model output. (#465)
 - Retain the optimizer's returned point and update linear offsets when fitting a posterior. (#466)
