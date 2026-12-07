@@ -265,7 +265,7 @@ class CompositeLikelihood(Likelihood):
         self.extra_params = like0.extra_params
         self.suffixes = like0.suffix
         self.uparams = like0.uparams
-        self.hnames = []
+        self.hnames = list(like0.hnames) if hasattr(like0, 'hnames') else []
 
         for i in range(1, self.nlike):
             like = like_list[i]
@@ -277,7 +277,9 @@ class CompositeLikelihood(Likelihood):
             self.extra_params = np.append(self.extra_params, like.extra_params)
             self.suffixes = np.append(self.suffixes, like.suffix)
             if hasattr(like, 'hnames'):
-                self.hnames.extend(like.hnames)
+                for hname in like.hnames:
+                    if hname not in self.hnames:
+                        self.hnames.append(hname)
             try:
                 self.uparams = self.uparams.update(like.uparams)
             except AttributeError:
