@@ -1,6 +1,11 @@
 Changelog
 =========
 
+1.6.9 (2026-12-07)
+------------------
+
+- Same code as 1.6.8, which never reached PyPI: GitHub retired the macOS 14 runner its wheel build used. macOS wheels are now built on macOS 15.
+
 1.6.8 (2026-12-07)
 ------------------
 
