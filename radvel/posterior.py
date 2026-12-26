@@ -64,7 +64,11 @@ class Posterior(Likelihood):
             try:
                 param = prior.param
             except AttributeError:
-                continue
+                # NumericalPrior and UserDefinedPrior take a list of parameters
+                param_list = getattr(prior, "param_list", [])
+                if len(param_list) != 1:
+                    continue
+                param = param_list[0]
             if param not in prior_dict:
                 prior_dict[param] = [prior]
             else:
@@ -76,6 +80,11 @@ class Posterior(Likelihood):
         Checks that the priors are properly normalized and that there is only one prior per parameter.
         Runs internally before nested sampling.
         """
+        for prior in self.priors:
+            if len(getattr(prior, "param_list", [])) > 1 and not prior.extra_constraint:
+                raise ValueError(
+                    "Priors on several parameters are not supported for nested sampling: {!r}".format(prior)
+                )
         vary_params = self.name_vary_params()
         prior_dict = self.get_prior_dict()
         for pname in vary_params:
