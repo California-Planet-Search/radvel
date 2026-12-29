@@ -687,7 +687,7 @@ class CeleriteLikelihood(GPLikelihood):
 
         # build celerite kernel with current values of hparams
         kernel = celerite.terms.JitterTerm(
-                log_sigma = np.log(self.vector.vector[self.jit_index][0])
+                log_sigma = np.log(np.abs(self.vector.vector[self.jit_index][0]))
                 )
 
         kernel += celerite.terms.RealTerm(
