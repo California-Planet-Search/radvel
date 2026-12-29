@@ -26,13 +26,13 @@ units = {
     'logk': r'$\ln{(\rm m\ s^{-1})}$',
     'secosw': '',
     'sesinw': '',
-    'gamma': 'm s$-1$',
-    'jitter': 'm s$-1$',
+    'gamma': 'm s$^{-1}$',
+    'jitter': 'm s$^{-1}$',
     'logjit': r'$\ln{(\rm m\ s^{-1})}$',
     'jit': r'$\rm m\ s^{-1}$',
     'dvdt': 'm s$^{-1}$ d$^{-1}$',
     'curv': 'm s$^{-1}$ d$^{-2}$',
-    'gp_amp': 'm s$-1$',
+    'gp_amp': 'm s$^{-1}$',
     'gp_explength': 'days',
     'gp_per': 'days',
     'gp_perlength': '',
@@ -204,7 +204,7 @@ class TexTable(RadvelReport):
         self.report = report
         self.post = report.post
         self.quantiles = report.quantiles
-        self.fitting_basis = report.post.params.basis.name
+        self.fitting_basis = report.planet.fitting_basis
         self.minafactor = report.minafactor
         self.maxarchange = report.maxarchange
         self.maxgr = report.maxgr
@@ -272,7 +272,7 @@ class TexTable(RadvelReport):
                 # try to remove suffix
                 if unit == '' and par not in units.keys():
                     for s in suffixes:
-                        if s in p:
+                        if p.endswith(s):
                             unit = units.get(p.replace(s, ''), '')
                             break
 

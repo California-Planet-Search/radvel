@@ -263,7 +263,7 @@ class CompositeLikelihood(Likelihood):
         self.yerr = like0.yerr
         self.telvec = like0.telvec
         self.extra_params = like0.extra_params
-        self.suffixes = like0.suffix
+        self.suffixes = [like0.suffix]
         self.uparams = like0.uparams
         self.hnames = list(like0.hnames) if hasattr(like0, 'hnames') else []
 
