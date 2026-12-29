@@ -399,6 +399,9 @@ def run(
     if sampler == "pymultinest":
         sampler = "multinest"
 
+    # Sampling moves the parameters of post. Put them back when done.
+    initial_values = post.vector.vector[:, 0].copy()
+
     # fmt: off
     if sampler == "ultranest":
         results = _run_ultranest(post, output_dir=output_dir, proceed=proceed, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
@@ -421,7 +424,8 @@ def run(
     for i, row in df.iterrows():
         lnprob_arr[i] = post.logprob_array(row.values)
     df["lnprobability"] = lnprob_arr
-
+    post.vector.vector[:, 0] = initial_values
+    post.vector.vector_to_dict()
 
     results["samples"] = df
 
