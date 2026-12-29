@@ -312,8 +312,11 @@ class GeneralRVModel(object):
 
         vary_parameters = self.list_vary_params()
 
-        for i in range(len(vary_parameters)):
-            new_params[vary_parameters[i]] = Parameter(value=param_values[i])
+        for name, value in zip(vary_parameters, param_values):
+            new_params[name].value = value
+            # the model is evaluated from the vector
+            if name in self.vector.indices:
+                self.vector.vector[self.vector.indices[name]][0] = value
 
         return new_params
 

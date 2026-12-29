@@ -907,12 +907,16 @@ def draw_models_from_chain(
         array: 2D array with the different models as different rows
     """
 
-    np.random.seed(0)
-    chain_samples = chain.iloc[np.random.choice(chain.index, nsamples)]
+    # Draw by position: the index of a thinned chain has gaps.
+    vary_params = mod.list_vary_params()
+    draws = np.random.RandomState(0).choice(len(chain), nsamples)
+    samples = chain[vary_params].to_numpy()[draws]
+
+    initial_values = np.array([mod.params[name].value for name in vary_params])
     models = []
-    for i in chain_samples.index:
-        params = np.array(chain.loc[i, mod.list_vary_params()])
-        params = mod.array_to_params(params)
+    for sample in samples:
+        mod.array_to_params(sample)
         models += [mod(t)]
+    mod.array_to_params(initial_values)
     models = np.vstack(models)
     return models
