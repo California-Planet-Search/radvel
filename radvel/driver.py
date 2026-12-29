@@ -294,6 +294,9 @@ def sampling_postprocessing(
             synthchains[par] = post.vector.vector[post.vector.indices[par]][0]
 
     synthchains = post.params.basis.to_synth(synthchains)
+    for i in range(1, post.params.num_planets + 1):
+        synthchains['w%d' % i] = radvel.utils.unwrap_samples(synthchains['w%d' % i], 2 * np.pi)
+        synthchains['tp%d' % i] = radvel.utils.unwrap_samples(synthchains['tp%d' % i], synthchains['per%d' % i])
     synth_quantile = synthchains.quantile([0.159, 0.5, 0.841])
 
     # Get quantiles and update posterior object to median
@@ -324,6 +327,12 @@ def sampling_postprocessing(
     for par in synthparams.keys():
         maxlike = synthparams[par].value
         med = synth_quantile[par][0.5]
+        # put cyclic parameters in the same cycle as the median
+        if par[:-1] == 'w':
+            maxlike -= 2 * np.pi * np.round((maxlike - med) / (2 * np.pi))
+        elif par[:-1] == 'tp':
+            per = synthparams['per' + par[-1]].value
+            maxlike -= per * np.round((maxlike - med) / per)
         high = synth_quantile[par][0.841] - med
         low = med - synth_quantile[par][0.159]
         err = np.mean([high, low])

@@ -94,6 +94,9 @@ class RadvelReport(object):
         self.chains = post.params.basis.from_synth(
             self.chains, print_basis
         )
+        for i in range(1, post.params.num_planets + 1):
+            self.chains['w%d' % i] = radvel.utils.unwrap_samples(self.chains['w%d' % i], 2 * np.pi)
+            self.chains['tp%d' % i] = radvel.utils.unwrap_samples(self.chains['tp%d' % i], self.chains['per%d' % i])
         self.minafactor = minafactor
         self.maxarchange = maxarchange
         self.maxgr = maxgr
@@ -215,7 +218,8 @@ class TexTable(RadvelReport):
             param = param[:-1]
 
         if unit == 'radians':
-            par = radvel.utils.geterr(self.report.chains[param], angular=True)
+            # already unwrapped in RadvelReport
+            par = radvel.utils.geterr(self.report.chains[param])
             med, low, high = par
         else:
             med = self.quantiles[param][0.5]
