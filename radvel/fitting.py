@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import warnings
 
 import scipy.optimize
@@ -67,7 +69,7 @@ def _drop_priors(post: Posterior, names: list[str]) -> None:
 def model_comp(
     post: Posterior,
     params: list[str]=[],
-    mc_list: list[OrderedDict]=[],
+    mc_list: list[OrderedDict] | None=None,
     verbose: bool=False
 ) -> list[OrderedDict]:
     """Model Comparison
@@ -90,6 +92,9 @@ def model_comp(
             dictionary is a tuple with the statistic value as the first
             element and a description of that statistic in the second element.
     """
+
+    if mc_list is None:
+        mc_list = []
 
     assert isinstance(post, radvel.likelihood.Likelihood), \
         "model_comp requires a radvel likelihood object as the first argument"
