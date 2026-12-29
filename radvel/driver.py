@@ -13,6 +13,7 @@ from argparse import ArgumentParser
 from collections import OrderedDict  # noqa: F401 - needed for eval(status.get('ic_compare', 'ic'))
 
 import numpy as np
+from numpy import inf, nan  # noqa: F401 - needed for eval(status.get('ic_compare', 'ic'))
 import pandas as pd
 from astropy import constants as c
 
