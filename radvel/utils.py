@@ -709,13 +709,13 @@ def unwrap_samples(vec: NDArray[float], period: float | NDArray[float]) -> NDArr
 
     vec = np.array(vec, dtype=float)
     period = np.broadcast_to(np.asarray(period, dtype=float), vec.shape)
-    med = np.median(period)
+    med = np.nanmedian(period)
     phase = np.mod(vec, med) / med
     counts, edges = np.histogram(phase, bins=50, range=(0, 1))
     peak = 0.5 * (edges[np.argmax(counts)] + edges[np.argmax(counts) + 1])
 
     # Reference: the value at the peak phase that is closest to the median sample
-    middle = np.median(vec)
+    middle = np.nanmedian(vec)
     reference = middle + med * (np.mod(peak - middle / med + 0.5, 1.0) - 0.5)
     return vec - period * np.round((vec - reference) / period)
 

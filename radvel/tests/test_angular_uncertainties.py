@@ -48,3 +48,39 @@ def test_uncertainties_of_wrapped_parameters(omega):
     report = RadvelReport(setup, post, chains, 1, 1, 1, 1)
     assert np.std(report.chains['tp1']) < 0.3
     assert r'\omega' in TexTable(report).tab_params()
+
+
+def test_single_unbound_eccentricity_sample_does_not_poison_unwrapping():
+    """A single e >= 1 sample produces NaN for Tperi and must not turn all
+    samples NaN or crash sampling_postprocessing / TexTable."""
+    basis = 'per tc secosw sesinw k'
+    rng = np.random.default_rng(2)
+    t = np.sort(rng.uniform(0, 200, 80))
+    e = 0.3
+    omega = -np.pi / 2
+    params = radvel.Parameters(1, basis=basis)
+    values = dict(per1=20., tc1=3., secosw1=np.sqrt(e) * np.cos(omega),
+                  sesinw1=np.sqrt(e) * np.sin(omega), k1=10., dvdt=0., curv=0.)
+    for name, value in values.items():
+        params[name] = radvel.Parameter(value=value, vary=name in ('secosw1', 'sesinw1'))
+    params['gamma'] = radvel.Parameter(value=0., vary=False)
+    params['jit'] = radvel.Parameter(value=0., vary=False)
+    model = radvel.RVModel(params)
+    like = radvel.likelihood.RVLikelihood(model, t, model(t) + rng.normal(size=80), np.ones(80))
+    post = radvel.posterior.Posterior(radvel.likelihood.CompositeLikelihood([like]))
+    chains = pd.DataFrame({name: rng.normal(values[name], 0.02, 1000) for name in ('secosw1', 'sesinw1')})
+    chains['lnprobability'] = 0.
+    # Inject a single e >= 1 sample (secosw1^2 + sesinw1^2 = 1.21 >= 1)
+    chains.loc[0, 'secosw1'] = 1.1
+    chains.loc[0, 'sesinw1'] = 0.0
+
+    post, _, chains = radvel.driver.sampling_postprocessing(post, chains)
+    assert np.isfinite(post.medparams['tp1'])
+    assert np.isfinite(post.uparams['tp1'])
+    assert post.uparams['tp1'] < 0.3
+
+    setup = types.SimpleNamespace(starname='test', nplanets=1, fitting_basis=basis)
+    report = RadvelReport(setup, post, chains, 1, 1, 1, 1)
+    assert np.isnan(report.chains['tp1']).sum() == 1
+    assert np.nanstd(report.chains['tp1']) < 0.3
+    assert r'\omega' in TexTable(report).tab_params()
