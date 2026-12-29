@@ -222,10 +222,7 @@ def model_comp(
                     if gpparam in ipost.params:
                         ipost.params[gpparam].vary = False
             if not allfixed:
-                ipost.priors = [
-                    p for p in ipost.priors
-                    if getattr(p, 'param', None) not in gpparamlist
-                ]
+                _drop_priors(ipost, gpparamlist)
                 ipost.list_vary_params()
                 ipost.likelihood.list_vary_params()
                 mc_list = model_comp(ipost, newparams, mc_list=mc_list)
@@ -276,12 +273,13 @@ def model_comp(
         anytrendparam = False
         for cparam in trendparamlist:
             if ipost.vector.vector[ipost.vector.indices[cparam]][1]:
-                ipost.vector.vector[ipost.vector.indices[cparam]][0] = 0
                 cpost = copy.deepcopy(ipost)
                 cpost.list_vary_params()
                 cpost.likelihood.list_vary_params()
                 mc_list = model_comp(cpost, newparams, mc_list=mc_list)
+                ipost.vector.vector[ipost.vector.indices[cparam]][0] = 0
                 ipost.vector.vector[ipost.vector.indices[cparam]][1] = 0
+                _drop_priors(ipost, [cparam])
                 anytrendparam = True
         if not anytrendparam:
             if verbose:
