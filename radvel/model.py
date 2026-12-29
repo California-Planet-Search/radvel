@@ -205,8 +205,7 @@ class Vector(object):
         indices = dict()
         n = 0
         for k in self.params.keys():
-            if k.startswith('gamma') or k.startswith('jit') or k.startswith('logjit') or k.startswith('gp') \
-                    or k.startswith('c1_'):
+            if k.startswith('gamma') or k.startswith('jit') or k.startswith('logjit') or k.startswith('gp'):
                 indices.update({k:2 + n + (5*self.params.num_planets)})
                 n += 1
         for num_planet in range(1, self.params.num_planets+1):

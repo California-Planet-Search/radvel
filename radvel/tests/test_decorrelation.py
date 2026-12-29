@@ -41,3 +41,31 @@ def test_linear_gamma_with_decorrelation():
     lnl = np.array([_likelihood(['bis'], gamma=gamma)[0].logprob() for gamma in gammas])
     expected = np.log(np.sum(np.exp(lnl)) * (gammas[1] - gammas[0]))
     assert _likelihood(['bis'], linear=True)[0].logprob() == pytest.approx(expected, abs=1e-6)
+
+
+def test_preset_c1_without_decorr_is_not_a_free_parameter():
+    """A preset c1_ parameter in params without --decorr must not become a free parameter."""
+    rng = np.random.default_rng(1)
+    t = np.sort(rng.uniform(0, 100, 40))
+    vel = 10.0 * np.sin(2.0 * np.pi * t / 20.0) + rng.normal(size=40)
+    err = np.ones(40)
+
+    def build_post(with_preset_c1):
+        params = radvel.Parameters(1, basis='per tc secosw sesinw k')
+        values = dict(per1=20., tc1=3., secosw1=0., sesinw1=0., k1=10., dvdt=0., curv=0.)
+        for name, value in values.items():
+            params[name] = radvel.Parameter(value=value, vary=name == 'k1')
+        params['gamma_h'] = radvel.Parameter(value=0., vary=True)
+        params['jit_h'] = radvel.Parameter(value=1., vary=True)
+        if with_preset_c1:
+            params['c1_airmass_h'] = radvel.Parameter(value=1.0)
+        model = radvel.RVModel(params)
+        like = radvel.likelihood.RVLikelihood(model, t, vel, err, suffix='_h')
+        return radvel.posterior.Posterior(like)
+
+    post_plain = build_post(False)
+    post_preset = build_post(True)
+    assert len(post_preset.get_vary_params()) == len(post_plain.get_vary_params()) == 3
+    assert 'c1_airmass_h' not in post_preset.name_vary_params()
+    assert post_preset.likelihood.logprob() == pytest.approx(post_plain.likelihood.logprob())
+    assert post_preset.likelihood.bic() == pytest.approx(post_plain.likelihood.bic())

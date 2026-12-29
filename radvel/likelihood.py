@@ -44,7 +44,7 @@ class Likelihood(object):
         self.y = np.array(y)  # Pandas data structures lead to problems.
         self.yerr = np.array(yerr)
         self.dvec = [np.array(d) for d in decorr_vectors]
-        n = self.vector.vector.shape[0]
+        n = max(self.vector.indices.values()) + 1
         for key in extra_params:
             if key not in self.params.keys():
                 self.params[key] = radvel.model.Parameter(value=0.0)
