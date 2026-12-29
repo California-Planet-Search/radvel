@@ -50,6 +50,20 @@ def maxlike_fitting(post: Posterior, verbose: bool =True, method: str='Powell') 
     return post
 
 
+def _drop_priors(post: Posterior, names: list[str]) -> None:
+    """Remove the priors on parameters that a comparison model does not have.
+
+    The null value (e.g. K=0) is often outside a prior's support. The posterior
+    is then -inf everywhere and the rest of the model is never refit.
+    """
+    names = set(names)
+    post.priors = [
+        prior for prior in post.priors
+        if getattr(prior, 'param', None) not in names
+        and names.isdisjoint(getattr(prior, 'param_list', []))
+    ]
+
+
 def model_comp(
     post: Posterior,
     params: list[str]=[],
@@ -228,13 +242,16 @@ def model_comp(
         cpost = copy.deepcopy(ipost)
         newparams = [pi for pi in params if pi != 'jit']
         anyjitteron = False
+        jitparams = []
         for parami in ipost.vector.names:
             if len(parami) >= 3 and parami[:3] == 'jit' \
                     and ipost.vector.vector[ipost.vector.indices[parami]][1]:
                 cpost.vector.vector[cpost.vector.indices[parami]][0] = 1e-6
                 cpost.vector.vector[cpost.vector.indices[parami]][1] = 0
+                jitparams.append(parami)
                 anyjitteron = True
         if anyjitteron:
+            _drop_priors(cpost, jitparams)
             cpost.list_vary_params()
             cpost.likelihood.list_vary_params()
             mc_list = model_comp(cpost, newparams, mc_list=mc_list)
@@ -297,6 +314,7 @@ def model_comp(
                         if len(pari) >= 4 and pari[0:4] == 'logk':
                             cpost.vector.vector[cpost.vector.indices[pari]][0] = -np.inf
                         cpost.vector.vector[cpost.vector.indices[pari]][1] = 0
+                    _drop_priors(cpost, pparam)
                 del cpost.vary_params
                 cpost.list_vary_params()
                 cpost.likelihood.list_vary_params()
@@ -328,6 +346,7 @@ def model_comp(
                     for pari in pparam:
                         cpost.vector.vector[cpost.vector.indices[pari]][0] = 0.
                         cpost.vector.vector[cpost.vector.indices[pari]][1] = 0.
+                    _drop_priors(cpost, pparam)
                 cpost.list_vary_params()
                 cpost.likelihood.list_vary_params()
                 mc_list = model_comp(cpost, newparams, mc_list=mc_list)
