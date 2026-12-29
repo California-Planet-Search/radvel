@@ -380,7 +380,7 @@ class RVLikelihood(Likelihood):
         """Residuals
         Data minus model
         """
-        mod = self.model(self.x)
+        mod = self.model(self.x) + self._decorrelation()
 
         if self.vector.vector[self.gamma_index][3] and not self.vector.vector[self.gamma_index][1]:
             ztil = np.sum((self.y - mod)/(self.yerr**2 + self.vector.vector[self.jit_index][0]**2)) / \
@@ -391,19 +391,19 @@ class RVLikelihood(Likelihood):
 
         res = self.y - self.vector.vector[self.gamma_index][0] - mod
 
-        if len(self.decorr_params) > 0:
-            for parname in self.decorr_params:
-                var = parname.split('_')[1]
-                pars = []
-                for par in self.decorr_params:
-                    if var in par:
-                        pars.append(self.vector.vector[self.vector.indices[par]][0])
-                pars.append(0.0)
-                if np.isfinite(self.decorr_vectors[var]).all():
-                    vec = self.decorr_vectors[var] - np.mean(self.decorr_vectors[var])
-                    p = np.poly1d(pars)
-                    res -= p(vec)
         return res
+
+    def _decorrelation(self) -> np.ndarray:
+        """Linear trends against the decorrelation vectors"""
+        trend = np.zeros(len(self.x))
+        suffix = self.jit_param[len('jit'):]
+        for parname in self.decorr_params:
+            # names are 'c1_' + variable + suffix
+            var = parname[len('c1_'):len(parname) - len(suffix)]
+            vec = np.asarray(self.decorr_vectors[var])
+            if np.isfinite(vec).all():
+                trend += self.vector.vector[self.vector.indices[parname]][0] * (vec - np.mean(vec))
+        return trend
 
     def errorbars(self) -> np.ndarray:
         """
