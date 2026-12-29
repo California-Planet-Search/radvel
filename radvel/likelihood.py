@@ -539,6 +539,7 @@ class GPLikelihood(RVLikelihood):
         """
         # update the Kernel object hyperparameter values
         self.update_kernel_params()
+        r = self._resids()
 
         try:
             # raises ValueError for hyperparameters outside their domain
@@ -550,7 +551,7 @@ class GPLikelihood(RVLikelihood):
             gamma_term = 0.
             if self._linear_gamma():
                 gamma_term = self._marginalize_gamma(cho_solve(factor, np.ones(self.N)))
-            r = self._resids()
+                r = self._resids()
             alpha = cho_solve(factor, r)
 
             # compute determinant of K

@@ -27,3 +27,10 @@ def test_fit_steps_over_invalid_hyperparameters():
     post = radvel.fitting.maxlike_fitting(_posterior(0.5), verbose=False)
     assert np.isfinite(post.logprob())
     assert post.params['gp_amp'].value >= 0
+
+
+def test_gp_logprob_raises_for_wrong_length_velocity_array():
+    post = _posterior(1.0)
+    post.likelihood.y = post.likelihood.y[:-1]
+    with pytest.raises(ValueError):
+        post.likelihood.logprob()
