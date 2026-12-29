@@ -140,7 +140,7 @@ def model_comp(
         #    np.round(chi_red,2), "jitter fixed"
         # )
         pdict[r'$\ln{\mathcal{L}}$'] = (
-            np.round(fitpost.logprob(), 2), "natural log of the likelihood"
+            np.round(fitpost.likelihood.logprob(), 2), "natural log of the likelihood"
         )
         pdict['BIC'] = (
             np.round(fitpost.likelihood.bic(), 2),
