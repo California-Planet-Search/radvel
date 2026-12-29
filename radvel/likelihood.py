@@ -482,6 +482,24 @@ class GPLikelihood(RVLikelihood):
         self.kernel.compute_distances(self.x, self.x)
         self.N = len(self.x)
 
+    def _linear_gamma(self) -> bool:
+        """Is gamma solved for analytically (vary=False, linear=True)?"""
+        gamma = self.vector.vector[self.gamma_index]
+        return bool(gamma[3] and not gamma[1])
+
+    def _marginalize_gamma(self, kinv_ones: np.ndarray) -> float:
+        """Set a linear gamma to its best value for the current covariance matrix K
+
+        Args:
+            kinv_ones (array): K^-1 multiplied by a vector of ones
+        Returns:
+            float: term to add to the log-likelihood at the best gamma to marginalize over gamma
+        """
+        weight = np.sum(kinv_ones)
+        gamma = np.dot(kinv_ones, self.y - self.model(self.x)) / weight
+        self.vector.vector[self.gamma_index][0] = gamma
+        return 0.5 * np.log(2 * np.pi / weight)
+
     def update_kernel_params(self) -> None:
         """ Update the Kernel object with new values of the hyperparameters
         """
@@ -522,15 +540,18 @@ class GPLikelihood(RVLikelihood):
         # update the Kernel object hyperparameter values
         self.update_kernel_params()
 
-        r = self._resids()
-
         self.kernel.compute_covmatrix(self.errorbars())
 
         K = self.kernel.covmatrix
 
         # solve alpha = inverse(K)*r
         try:
-            alpha = cho_solve(cho_factor(K),r)
+            factor = cho_factor(K)
+            gamma_term = 0.
+            if self._linear_gamma():
+                gamma_term = self._marginalize_gamma(cho_solve(factor, np.ones(self.N)))
+            r = self._resids()
+            alpha = cho_solve(factor, r)
 
             # compute determinant of K
             (s,d) = np.linalg.slogdet(K)
@@ -538,7 +559,7 @@ class GPLikelihood(RVLikelihood):
             # calculate likelihood
             like = -.5 * (np.dot(r, alpha) + d + self.N*np.log(2.*np.pi))
 
-            return like
+            return like + gamma_term
 
         except (np.linalg.LinAlgError, ValueError):
             warnings.warn("Non-positive definite kernel detected.", RuntimeWarning)
@@ -556,6 +577,8 @@ class GPLikelihood(RVLikelihood):
         """
 
         self.update_kernel_params()
+        if self._linear_gamma():
+            self.logprob()  # solves for gamma
 
         r = np.array([self._resids()]).T
 
@@ -626,10 +649,14 @@ class CeleriteLikelihood(GPLikelihood):
         try:
             solver = self.kernel.compute_covmatrix(self.errorbars())
 
+            gamma_term = 0.
+            if self._linear_gamma():
+                gamma_term = self._marginalize_gamma(solver.solve(np.ones(self.N)).flatten())
+
             # calculate log likelihood
             lnlike = -0.5 * (solver.dot_solve(self._resids()) + solver.log_determinant() + self.N*np.log(2.*np.pi))
 
-            return lnlike
+            return lnlike + gamma_term
 
         except (celerite.solver.LinAlgError if _has_celerite else Exception):
             warnings.warn("Non-positive definite kernel detected.", RuntimeWarning)
@@ -650,6 +677,8 @@ class CeleriteLikelihood(GPLikelihood):
             raise ImportError("celerite is required for CeleriteLikelihood")
 
         self.update_kernel_params()
+        if self._linear_gamma():
+            self.logprob()  # solves for gamma
 
         B = self.kernel.hparams['gp_B'].value
         C = self.kernel.hparams['gp_C'].value
