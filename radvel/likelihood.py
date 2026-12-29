@@ -540,12 +540,12 @@ class GPLikelihood(RVLikelihood):
         # update the Kernel object hyperparameter values
         self.update_kernel_params()
 
-        self.kernel.compute_covmatrix(self.errorbars())
-
-        K = self.kernel.covmatrix
-
-        # solve alpha = inverse(K)*r
         try:
+            # raises ValueError for hyperparameters outside their domain
+            self.kernel.compute_covmatrix(self.errorbars())
+            K = self.kernel.covmatrix
+
+            # solve alpha = inverse(K)*r
             factor = cho_factor(K)
             gamma_term = 0.
             if self._linear_gamma():
