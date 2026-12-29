@@ -39,3 +39,20 @@ def test_nested_sampling_leaves_posterior_unchanged():
     values = post.vector.vector[:, 0].copy()
     radvel.nested_sampling.run(post, run_kwargs=dict(max_iters=20, max_num_improvement_loops=0))
     np.testing.assert_array_equal(post.vector.vector[:, 0], values)
+
+
+def test_nested_sampling_restores_posterior_on_error(monkeypatch):
+    post = _posterior()
+    post.priors = [radvel.prior.HardBounds(name, low, high) for name, low, high in
+                   [('k1', 5., 15.), ('gamma', -2., 2.), ('jit', 0., 3.)]]
+    values = post.vector.vector[:, 0].copy()
+
+    def failing_backend(p, **kwargs):
+        p.logprob_array(np.array([12.0, 1.0, 2.0]))
+        raise KeyboardInterrupt("interrupted")
+
+    monkeypatch.setattr(radvel.nested_sampling, "_run_ultranest", failing_backend)
+    with pytest.raises(KeyboardInterrupt):
+        radvel.nested_sampling.run(post, sampler="ultranest")
+    np.testing.assert_array_equal(post.vector.vector[:, 0], values)
+    assert post.params['k1'].value == values[post.vector.indices['k1']]
