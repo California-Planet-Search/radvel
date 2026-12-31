@@ -1,6 +1,23 @@
 Changelog
 =========
 
+1.6.10 (2026-12-31)
+-------------------
+
+Some numbers change without any change to your setup file. The entries marked "Changes results" say which.
+
+- Use ``NumericalPrior`` and ``UserDefinedPrior`` on one parameter in nested sampling, which raised "No prior specified". A prior on several parameters now raises an error that names it; it used to be left out without a warning if each parameter also had its own prior. ``NumericalPrior.transform`` no longer returns values half a bin too low. (#481)
+- Changes results: ``radvel ic`` refits the simpler models when a prior excludes the removed term (for example ``K = 0`` or no trend). Those models used to keep the full model's other parameters, or report ``-inf``, so differences in BIC and AICc can get much smaller. (#482)
+- Changes results: the ``ln L`` column of ``radvel ic`` is the likelihood alone. It used to include the priors. BIC and AICc never did. (#482)
+- ``PositiveKPrior`` no longer rejects ``K`` below 1 m/s in ``logk`` bases, ``model_comp`` no longer adds to the list from an earlier call, and tables with an infinite AICc no longer crash. (#482)
+- Changes results: uncertainties of ``omega`` and ``Tperi`` are right when the posterior crosses the point where the angle or the period wraps. They could come out as large as 3 radians or half a period. ``radvel table`` and ``radvel report`` no longer crash on ``omega`` with pandas 3. (#483)
+- Changes results: the RV table of a report no longer shifts the second and later instruments by their starting ``gamma``. (#483)
+- ``radvel.mcmc`` and ``radvel.nested_sampling.run`` leave the posterior as it was. It used to end up at a random sample. (#483)
+- Report parameter tables name both bases and give units for a single instrument, and ``draw_models_from_chain`` returns different models and accepts thinned chains. (#483)
+- Changes results: GP likelihoods solve for ``gamma`` when it has ``vary=False, linear=True``, as in the GP tutorial. It used to stay at its starting value. (#484)
+- Changes results: ``--decorr`` matches each slope to its own variable when one name is part of another, and is applied before a linear ``gamma`` is solved for. Refit older runs that used either. (#484)
+- Negative GP hyperparameters return ``-inf``, so fits and MCMC continue, and ``CeleriteLikelihood.predict`` works with a negative jitter. (#484)
+
 1.6.9 (2026-12-07)
 ------------------
 
