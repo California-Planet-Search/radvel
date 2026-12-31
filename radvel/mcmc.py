@@ -289,6 +289,10 @@ def mcmc(
     statevars.reset()
     statevars.progress_callback = progress_callback
 
+    # Sampling evaluates post.logprob_array in this process, which moves the
+    # parameters. Put them back when done.
+    initial_values = post.vector.vector[:, 0].copy()
+
     try:
         if save and savename is None:
             raise ValueError('save set to true but no savename provided')
@@ -552,6 +556,10 @@ def mcmc(
 
     except KeyboardInterrupt:
         curses.endwin()
+
+    finally:
+        post.vector.vector[:, 0] = initial_values
+        post.vector.vector_to_dict()
 
 
 def convergence_calculate(

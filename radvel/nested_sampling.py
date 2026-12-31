@@ -399,29 +399,35 @@ def run(
     if sampler == "pymultinest":
         sampler = "multinest"
 
-    # fmt: off
-    if sampler == "ultranest":
-        results = _run_ultranest(post, output_dir=output_dir, proceed=proceed, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
-    elif sampler == "dynesty-static":
-        results = _run_dynesty(post, sampler_type="static", proceed=proceed, output_dir=output_dir, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
-    elif sampler == "dynesty-dynamic":
-        results = _run_dynesty(post, sampler_type="dynamic", proceed=proceed, output_dir=output_dir, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
-    elif sampler == "multinest":
-        if sampler_kwargs is not None and len(sampler_kwargs) > 0:
-            raise TypeError("Argument sampler_kwargs is invalid for sampler 'multinest', only run_kwargs is supported")
-        results = _run_multinest(post, output_dir=output_dir, proceed=proceed, overwrite=overwrite, run_kwargs=run_kwargs)
-    elif sampler == "nautilus":
-        results = _run_nautilus(post, output_dir=output_dir, proceed=proceed, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
-    else:
-        raise ValueError(f"Unknown sampler '{sampler}'. Available options are {list(BACKENDS.keys())}")
-    # fmt: on
-    
-    df = DataFrame(results["samples"], columns=post.name_vary_params())
-    lnprob_arr = np.empty(len(df))
-    for i, row in df.iterrows():
-        lnprob_arr[i] = post.logprob_array(row.values)
-    df["lnprobability"] = lnprob_arr
+    # Sampling moves the parameters of post. Put them back when done.
+    initial_values = post.vector.vector[:, 0].copy()
 
+    try:
+        # fmt: off
+        if sampler == "ultranest":
+            results = _run_ultranest(post, output_dir=output_dir, proceed=proceed, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
+        elif sampler == "dynesty-static":
+            results = _run_dynesty(post, sampler_type="static", proceed=proceed, output_dir=output_dir, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
+        elif sampler == "dynesty-dynamic":
+            results = _run_dynesty(post, sampler_type="dynamic", proceed=proceed, output_dir=output_dir, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
+        elif sampler == "multinest":
+            if sampler_kwargs is not None and len(sampler_kwargs) > 0:
+                raise TypeError("Argument sampler_kwargs is invalid for sampler 'multinest', only run_kwargs is supported")
+            results = _run_multinest(post, output_dir=output_dir, proceed=proceed, overwrite=overwrite, run_kwargs=run_kwargs)
+        elif sampler == "nautilus":
+            results = _run_nautilus(post, output_dir=output_dir, proceed=proceed, sampler_kwargs=sampler_kwargs, run_kwargs=run_kwargs)
+        else:
+            raise ValueError(f"Unknown sampler '{sampler}'. Available options are {list(BACKENDS.keys())}")
+        # fmt: on
+
+        df = DataFrame(results["samples"], columns=post.name_vary_params())
+        lnprob_arr = np.empty(len(df))
+        for i, row in df.iterrows():
+            lnprob_arr[i] = post.logprob_array(row.values)
+        df["lnprobability"] = lnprob_arr
+    finally:
+        post.vector.vector[:, 0] = initial_values
+        post.vector.vector_to_dict()
 
     results["samples"] = df
 

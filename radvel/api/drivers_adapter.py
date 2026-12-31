@@ -216,7 +216,7 @@ def run_ic_compare(record: RunRecord, *, types: List[str], mixed: bool = True,
     statsdicts = eval(  # noqa: S307
         raw,
         {"__builtins__": {}, "OrderedDict": OrderedDict,
-         "np": np, "numpy": np},
+         "np": np, "numpy": np, "inf": np.inf, "nan": np.nan},
     )
     statsdicts = list(statsdicts)
     # JSON sidecar so the UI can render a real table on reload — the stat

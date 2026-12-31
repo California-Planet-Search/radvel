@@ -671,10 +671,8 @@ def geterr(vec: NDArray[float], angular: bool = False) -> tuple[float, float, fl
         tuple: 50, 15.9 and 84.1 percentiles
     """
 
-    try:
-        vec = vec.values
-    except AttributeError:
-        pass
+    # work on a copy: the angular branch shifts samples in place
+    vec = np.array(vec)
 
     if angular:
         val, edges = np.histogram(vec, bins=50)
@@ -692,6 +690,35 @@ def geterr(vec: NDArray[float], angular: bool = False) -> tuple[float, float, fl
     errhigh = s[int(0.841*len(s))] - med
 
     return med, errlow, errhigh
+
+
+def unwrap_samples(vec: NDArray[float], period: float | NDArray[float]) -> NDArray[float]:
+    """
+    Shift samples of a cyclic parameter by whole periods so they form one cluster.
+
+    An angle near +/-pi, or a time of periastron for omega near -pi/2, is otherwise
+    split into two clusters one period apart, and its percentiles are meaningless.
+
+    Args:
+        vec (array): samples, e.g. of omega (radians) or time of periastron
+        period (float or array): 2*pi, or the orbital period of each sample
+
+    Returns:
+        array: samples, each within half a period of the most populated phase
+    """
+
+    vec = np.array(vec, dtype=float)
+    period = np.broadcast_to(np.asarray(period, dtype=float), vec.shape)
+    med = np.nanmedian(period)
+    phase = np.mod(vec, med) / med
+    counts, edges = np.histogram(phase, bins=50, range=(0, 1))
+    peak = 0.5 * (edges[np.argmax(counts)] + edges[np.argmax(counts) + 1])
+
+    # Reference: the value at the peak phase that is closest to the median sample
+    middle = np.nanmedian(vec)
+    reference = middle + med * (np.mod(peak - middle / med + 0.5, 1.0) - 0.5)
+    return vec - period * np.round((vec - reference) / period)
+
 
 def semi_amplitude(Msini: float, P: float, Mtotal: float, e: float, Msini_units: str = 'jupiter') -> float:
     """Compute Doppler semi-amplitude
@@ -880,12 +907,16 @@ def draw_models_from_chain(
         array: 2D array with the different models as different rows
     """
 
-    np.random.seed(0)
-    chain_samples = chain.iloc[np.random.choice(chain.index, nsamples)]
+    # Draw by position: the index of a thinned chain has gaps.
+    vary_params = mod.list_vary_params()
+    draws = np.random.RandomState(0).choice(len(chain), nsamples)
+    samples = chain[vary_params].to_numpy()[draws]
+
+    initial_values = np.array([mod.params[name].value for name in vary_params])
     models = []
-    for i in chain_samples.index:
-        params = np.array(chain.loc[i, mod.list_vary_params()])
-        params = mod.array_to_params(params)
+    for sample in samples:
+        mod.array_to_params(sample)
         models += [mod(t)]
+    mod.array_to_params(initial_values)
     models = np.vstack(models)
     return models

@@ -175,13 +175,13 @@ class PositiveKPrior(Prior):
         def _getpar(key: str, num_planet: int) -> float:
             return vector.vector[vector.indices['{}{}'.format(key, num_planet)]][0]
 
-        for num_planet in range(1, self.num_planets+1):
-            try:
-                k = _getpar('k', num_planet)
-            except KeyError:
-                k = np.exp(_getpar('logk', num_planet))
+        # 'k' and 'logk' share a slot in the vector, so ask the basis which one it holds.
+        # K = exp(logk) is positive by construction.
+        if 'logk' in vector.params.basis.name.split():
+            return 0
 
-            if k < 0.0:
+        for num_planet in range(1, self.num_planets+1):
+            if _getpar('k', num_planet) < 0.0:
                 return -np.inf if not finite else -1e100
         return 0
 
@@ -459,8 +459,9 @@ class NumericalPrior(Prior):
         self.pdf_estimate = gaussian_kde(values, bw_method=bw_method)
         # Ref (and source code) for the histogram: https://johannesbuchner.github.io/UltraNest/priors.html#Non-analytic-priors
         hist, bin_edges = np.histogram(values, bins=bins)
-        self.hist_cumulative = np.cumsum(hist / hist.sum())
-        self.bin_middle = (bin_edges[:-1] + bin_edges[1:]) / 2
+        # The cumulative sum is reached at the right edge of each bin
+        self.hist_cumulative = np.concatenate(([0.0], np.cumsum(hist / hist.sum())))
+        self.bin_edges = bin_edges
 
     def __call__(self, params: model.Parameters, vector: model.Vector) -> float:
         x = []
@@ -470,7 +471,7 @@ class NumericalPrior(Prior):
         return val[0]
 
     def transform(self, u: float | np.ndarray) -> float | np.ndarray:
-        return np.interp(u, self.hist_cumulative, self.bin_middle)
+        return np.interp(u, self.hist_cumulative, self.bin_edges)
 
     def __repr__(self) -> str:
         s = "Numerical prior on {}".format(

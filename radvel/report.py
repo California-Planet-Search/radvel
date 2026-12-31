@@ -26,13 +26,13 @@ units = {
     'logk': r'$\ln{(\rm m\ s^{-1})}$',
     'secosw': '',
     'sesinw': '',
-    'gamma': 'm s$-1$',
-    'jitter': 'm s$-1$',
+    'gamma': 'm s$^{-1}$',
+    'jitter': 'm s$^{-1}$',
     'logjit': r'$\ln{(\rm m\ s^{-1})}$',
     'jit': r'$\rm m\ s^{-1}$',
     'dvdt': 'm s$^{-1}$ d$^{-1}$',
     'curv': 'm s$^{-1}$ d$^{-2}$',
-    'gp_amp': 'm s$-1$',
+    'gp_amp': 'm s$^{-1}$',
     'gp_explength': 'days',
     'gp_per': 'days',
     'gp_perlength': '',
@@ -94,6 +94,9 @@ class RadvelReport(object):
         self.chains = post.params.basis.from_synth(
             self.chains, print_basis
         )
+        for i in range(1, post.params.num_planets + 1):
+            self.chains['w%d' % i] = radvel.utils.unwrap_samples(self.chains['w%d' % i], 2 * np.pi)
+            self.chains['tp%d' % i] = radvel.utils.unwrap_samples(self.chains['tp%d' % i], self.chains['per%d' % i])
         self.minafactor = minafactor
         self.maxarchange = maxarchange
         self.maxgr = maxgr
@@ -201,7 +204,7 @@ class TexTable(RadvelReport):
         self.report = report
         self.post = report.post
         self.quantiles = report.quantiles
-        self.fitting_basis = report.post.params.basis.name
+        self.fitting_basis = report.planet.fitting_basis
         self.minafactor = report.minafactor
         self.maxarchange = report.maxarchange
         self.maxgr = report.maxgr
@@ -215,7 +218,8 @@ class TexTable(RadvelReport):
             param = param[:-1]
 
         if unit == 'radians':
-            par = radvel.utils.geterr(self.report.chains[param], angular=True)
+            # already unwrapped in RadvelReport
+            par = radvel.utils.geterr(self.report.chains[param])
             med, low, high = par
         else:
             med = self.quantiles[param][0.5]
@@ -268,7 +272,7 @@ class TexTable(RadvelReport):
                 # try to remove suffix
                 if unit == '' and par not in units.keys():
                     for s in suffixes:
-                        if s in p:
+                        if p.endswith(s):
                             unit = units.get(p.replace(s, ''), '')
                             break
 
