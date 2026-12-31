@@ -15,8 +15,6 @@ def test_cli_ic_holds_jitter_at_the_map_value(tmp_path, monkeypatch):
     jitter_index = reference.vector.indices["jit_j"]
     nominal_jitter = reference.vector.vector[jitter_index, 0]
     reference.vector.vector[jitter_index, 1] = False
-    # The trend comparison starts its full-model refit with zero curvature.
-    reference.vector.vector[reference.vector.indices["curv"], 0] = 0
     reference.list_vary_params()
     reference.likelihood.list_vary_params()
     fitting.maxlike_fitting(reference, verbose=False)
