@@ -459,8 +459,9 @@ class NumericalPrior(Prior):
         self.pdf_estimate = gaussian_kde(values, bw_method=bw_method)
         # Ref (and source code) for the histogram: https://johannesbuchner.github.io/UltraNest/priors.html#Non-analytic-priors
         hist, bin_edges = np.histogram(values, bins=bins)
-        self.hist_cumulative = np.cumsum(hist / hist.sum())
-        self.bin_middle = (bin_edges[:-1] + bin_edges[1:]) / 2
+        # The cumulative sum is reached at the right edge of each bin
+        self.hist_cumulative = np.concatenate(([0.0], np.cumsum(hist / hist.sum())))
+        self.bin_edges = bin_edges
 
     def __call__(self, params: model.Parameters, vector: model.Vector) -> float:
         x = []
@@ -470,7 +471,7 @@ class NumericalPrior(Prior):
         return val[0]
 
     def transform(self, u: float | np.ndarray) -> float | np.ndarray:
-        return np.interp(u, self.hist_cumulative, self.bin_middle)
+        return np.interp(u, self.hist_cumulative, self.bin_edges)
 
     def __repr__(self) -> str:
         s = "Numerical prior on {}".format(

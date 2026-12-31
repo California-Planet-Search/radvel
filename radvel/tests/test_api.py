@@ -3,12 +3,12 @@ import sys
 import copy
 import time
 import types
-# pytest is now the test runner, but we don't need to import it in test files
 
 import radvel
 import radvel.driver
 from radvel.nested_sampling import BACKENDS
 import numpy as np
+import pytest
 import scipy
 import radvel.prior
 
@@ -436,6 +436,20 @@ def test_prior_transforms():
         atol=1.5e-2 if isinstance(prior, radvel.prior.NumericalPrior) else 0.0,
         err_msg=f"Prior transform failed for {prior}")
 
+@pytest.mark.parametrize("bins", ["auto", 10])
+def test_numerical_prior_transform(bins):
+    """
+    The transform of a numerical prior follows the quantiles of its samples
+    """
+    samples = np.random.default_rng(3245).normal(10.0, 1.0, size=1000)
+    prior = radvel.prior.NumericalPrior(["k1"], samples, bins=bins)
+
+    u = (np.arange(10000) + 0.5) / 10000
+    transformed = prior.transform(u)
+    np.testing.assert_allclose(transformed.mean(), samples.mean(), atol=0.03)
+    np.testing.assert_allclose(prior.transform([0.0, 1.0]), [samples.min(), samples.max()])
+
+
 def test_userdefined_no_transform():
     rng = np.random.default_rng(3245)
     u = rng.uniform(size=100)
@@ -670,3 +684,41 @@ def test_map_params_file():
     for name, par in post.params.items():
         assert values[name] == par.value
     assert values['logprob'] == post.logprob()
+
+
+def _k_posterior(priors):
+    params = radvel.Parameters(1, basis='per tc secosw sesinw k')
+    for name, value in dict(per1=10., tc1=3., secosw1=0., sesinw1=0., k1=10., dvdt=0., curv=0.).items():
+        params[name] = radvel.Parameter(value=value, vary=name == 'k1')
+    model = radvel.RVModel(params)
+    t = np.linspace(0, 40, 30)
+    like = radvel.likelihood.RVLikelihood(model, t, model(t), np.ones(30))
+    like.params['gamma'] = radvel.Parameter(value=0., vary=False)
+    like.params['jit'] = radvel.Parameter(value=0., vary=False)
+    like.vector.dict_to_vector()
+    post = radvel.posterior.Posterior(like)
+    post.priors = priors
+    return post
+
+
+@pytest.mark.parametrize("prior", [
+    radvel.prior.NumericalPrior(['k1'], np.linspace(5., 15., 1001)),
+    radvel.prior.UserDefinedPrior(['k1'], lambda x: 0., 'k1', transform_func=lambda u: 5. + 10. * u),
+], ids=["numerical", "userdefined"])
+def test_param_list_priors_nested_sampling(prior):
+    """
+    Priors defined with a list holding one parameter work for nested sampling
+    """
+    post = _k_posterior([prior])
+    post.check_proper_priors()
+    np.testing.assert_allclose(post.prior_transform(np.array([0.25])), [7.5], atol=0.02)
+
+
+def test_joint_prior_nested_sampling():
+    """
+    A prior on several parameters has no transform, so it must not be ignored
+    """
+    joint = radvel.prior.UserDefinedPrior(['k1', 'per1'], lambda x: 0., 'joint')
+    post = _k_posterior([radvel.prior.HardBounds('k1', 5., 15.), joint])
+    with pytest.raises(ValueError, match="several parameters"):
+        post.check_proper_priors()
